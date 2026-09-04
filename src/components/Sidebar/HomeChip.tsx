@@ -142,7 +142,7 @@ export default function HomeChip() {
       `}</style>
 
       {homeLocation ? (
-        <button className="hc-active" onClick={() => setModalOpen(true)} type="button">
+        <div className="hc-active" onClick={() => setModalOpen(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setModalOpen(true)}>
           <span className="hc-active-icon"><HomeIcon /></span>
           <span className="hc-active-coords">
             {homeLocation.lat.toFixed(2)}, {homeLocation.lon.toFixed(2)}
@@ -157,7 +157,7 @@ export default function HomeChip() {
             onClick={(e) => { e.stopPropagation(); clearHomeLocation() }}
             aria-label="Quitar zona"
           >x</button>
-        </button>
+        </div>
       ) : (
         <button className="hc-empty" onClick={() => setModalOpen(true)} type="button">
           <HomeIcon />
