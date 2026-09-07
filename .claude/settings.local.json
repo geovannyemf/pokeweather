@@ -12,7 +12,24 @@
       "Bash(pkill -f \"npm run dev\")",
       "Bash(taskkill /F /IM node.exe)",
       "Bash(grep -r \"mock\\\\|Mock\\\\|MOCK\" src --include=*.md --include=*.txt)",
-      "Bash(node .ds-sync/resync.mjs --config .design-sync/config.json --node-modules ./node_modules --entry ./.design-sync/ds-entry.mjs --out ./ds-bundle --remote .design-sync/.cache/remote-sync.json)"
+      "Bash(node .ds-sync/resync.mjs --config .design-sync/config.json --node-modules ./node_modules --entry ./.design-sync/ds-entry.mjs --out ./ds-bundle --remote .design-sync/.cache/remote-sync.json)",
+      "Bash(grep -v \"^src/docs\\\\|^\\\\.claude\\\\|CHANGELOG\\\\|CLAUDE\\\\.md\\\\|\\\\.md$\")",
+      "Bash(grep -v \"^src/docs\\\\|^\\\\.claude\\\\|\\\\.md$\")",
+      "Bash(rm docs/plans/PLAN-2026-08-20-merge-nests-main.md)",
+      "Bash(rm -f src/services/history/weatherHistoryService.ts)",
+      "Bash(rmdir src/services/history)",
+      "Bash(grep -v \"//.*any\")",
+      "PowerShell(Copy-Item \"C:\\\\Workspace\\\\React\\\\pokeweather-nests\\\\src\\\\components\\\\UI\\\\LockIcon.tsx\" \"C:\\\\Workspace\\\\React\\\\pokeweather\\\\src\\\\components\\\\UI\\\\LockIcon.tsx\")",
+      "PowerShell(Copy-Item \"C:\\\\Workspace\\\\React\\\\pokeweather-nests\\\\src\\\\components\\\\UI\\\\Overlay.tsx\" \"C:\\\\Workspace\\\\React\\\\pokeweather\\\\src\\\\components\\\\UI\\\\Overlay.tsx\")",
+      "PowerShell(Copy-Item \"C:\\\\Workspace\\\\React\\\\pokeweather-nests\\\\src\\\\components\\\\UI\\\\OverlayFilterPanel.tsx\" \"C:\\\\Workspace\\\\React\\\\pokeweather\\\\src\\\\components\\\\UI\\\\OverlayFilterPanel.tsx\")",
+      "PowerShell(Copy-Item \"C:\\\\Workspace\\\\React\\\\pokeweather-nests\\\\src\\\\components\\\\UI\\\\ResponsiveImage.tsx\" \"C:\\\\Workspace\\\\React\\\\pokeweather\\\\src\\\\components\\\\UI\\\\ResponsiveImage.tsx\")",
+      "PowerShell(Copy-Item \"C:\\\\Workspace\\\\React\\\\pokeweather\\\\docs\\\\plans\\\\REPORTE-2026-08-21-merge-triple.md\" \"C:\\\\Workspace\\\\React\\\\pokeweather-nests\\\\docs\\\\plans\\\\REPORTE-2026-08-21-merge-triple.md\")",
+      "mcp__codebase-memory-mcp__get_code_snippet",
+      "mcp__codebase-memory-mcp__search_graph",
+      "mcp__codebase-memory-mcp__trace_path",
+      "mcp__chrome-devtools__navigate_page",
+      "mcp__chrome-devtools__take_screenshot",
+      "mcp__chrome-devtools__take_snapshot"
     ],
     "additionalDirectories": [
       "C:\\Workspace\\React\\pokeweather"
