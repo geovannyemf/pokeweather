@@ -1,8 +1,9 @@
 # PLAN-2026-09-08 -- radar-data-integration
 
 **Date:** 2026-09-08
-**Status:** Draft
+**Status:** En progreso -- Fase 1A COMPLETADA
 **Ref:** DEC-001 (docs/architecture/decision-log.md)
+**Runbook:** docs/runbooks/RUNBOOK-wayfarer-scraping.md
 
 ---
 
@@ -12,53 +13,74 @@ Integrar datos de Pokemon GO en tiempo real (pokeparadas, gimnasios, raids, 100I
 
 ---
 
-## Fase 1 -- Pokeparadas y Gimnasios (sin escaner, cobertura mundial)
+## Fase 1 -- Pokeparadas y Gimnasios
 
-**Fuente:** `nileplumb/PokemonStopAndGymData` -- dumps JSON de comunidad, actualizados periodicamente.
+### [COMPLETADA] Opcion 1A -- Wayfarer API intercept
 
-**Por que esta opcion:** no requiere escaner ni costo mensual. Los datos son estaticos (pokeparadas y gimnasios no cambian seguido). Cobertura mundial desde el dia 1.
+**Investigacion 2026-09-08:** El repo `nileplumb/PokemonStopAndGymData` NO existe. No existe ningun dump publico gratuito y global de POIs. La fuente real es la API interna del mapa oficial de Wayfarer (Scopely/Niantic).
 
-**Flujo:**
+**Endpoint descubierto:**
 ```
-GitHub repo (JSON dump) --> Firebase/backend --> Leaflet markers en la app
+GET https://wayfarer.scopely.com/api/v1/vault/mapview/gcs
+  ?ne=(lat_norte,lng_este)
+  &sw=(lat_sur,lng_oeste)
+  &cellLevel=14
 ```
 
-**Pasos tecnicos:**
-1. Descargar dump JSON del repo de nileplumb (o hacer fetch periodico via Cloud Function)
-2. Cargar los datos a Firestore o Realtime DB (ya tienes Firebase en el proyecto)
-3. En la app: query por bounding box del mapa visible (lat/lng actual +/- delta)
-4. Renderizar markers en el mapa Leaflet existente con iconos de pokeparada/gimnasio
+**Auth:** requiere sesion activa del browser (cookies httpOnly). No es replicable desde Node.js. Solo funciona desde el browser logueado.
 
-**Consideraciones:**
-- El dump es grande (millones de puntos globales) -- cargar solo lo visible en el viewport, nunca todo el JSON
-- Filtrar por zoom minimo para no saturar el mapa con millones de markers
-- Actualizacion del dump: 1 vez por mes es suficiente (los POIs cambian poco)
+**Respuesta:** JSON con array de POIs. Cada POI tiene campo `gmo` con el juego al que pertenece. Filtro para Pokemon GO: `gmo[].gameBrand === "HOLOHOLO" && gmo[].status === "ACTIVE"`.
+
+**Entidades:** `entity: "POKESTOP"` o `entity: "GYM"`.
+
+**Coordenadas:** `latE6 / 1_000_000` y `lngE6 / 1_000_000`.
+
+**Lo que se hizo (2026-09-08):**
+- Scraping de CDMX (radio 25km) via script JS en Console del browser
+- 63,002 pokestops + 10,521 gimnasios extraidos
+- Subidos a Firestore colecciones `pokestops` y `gyms`
+- Scripts creados: `scripts/scrape-wayfarer-pois.ts`, `scripts/upload-pois-to-firestore.ts`
+
+**Para replicar en otra ciudad:** ver `docs/runbooks/RUNBOOK-wayfarer-scraping.md`
+
+**Siguiente paso de Fase 1:** componente Leaflet que query Firestore por bounding box y renderiza markers.
+
+---
+
+### Opcion 1B -- IITC + pogo-s2 (backup si Wayfarer cambia)
+
+**Como funciona:** Plugin para el mapa de Ingress que exporta pokeparadas/gimnasios a JSON por el area visible.
+**Repo:** `github.com/AlfonsoML-s/pogo-s2`
+**Limitacion:** manual, ciudad por ciudad.
+
+### Opcion 1C -- Comunidades locales (backup)
+
+Grupos de Discord/Telegram con scanner Golbat propio. Se negocia acceso a su webhook o endpoint.
 
 ---
 
 ## Fase 2 -- Raids y 100IV via PoGoMapper (cobertura parcial)
 
 **Fuente:** PoGoMapper -- servicio de escaner con suscripcion, API webhook.
-
-**Limitacion conocida:** cobertura activa solo en Europa, USA, Canada, Australia. Mexico no cubierto aun. Se puede solicitar via `pogomapper.com/area-requests/new`.
+**Limitacion conocida:** cobertura activa solo en Europa, USA, Canada, Australia. Mexico no cubierto aun.
 
 **Flujo:**
 ```
-PoGoMapper escaner --> POST webhook a tu Cloud Function --> Firestore --> app React (realtime listener)
+PoGoMapper escaner --> POST webhook a Cloud Function --> Firestore --> app React (onSnapshot)
 ```
 
 **Pasos tecnicos:**
 1. Crear cuenta en PoGoMapper (login con Discord en pogomapper.com)
-2. Confirmar precio de suscripcion (requiere login -- no verificado aun)
-3. En Firebase: crear Cloud Function con endpoint publico que reciba POST de PoGoMapper
-4. La Cloud Function valida el payload y escribe en Firestore coleccion `raids` / `hundos`
-5. La app React usa `onSnapshot` de Firestore para recibir datos en tiempo real
-6. Mostrar raids y 100IV en el mapa con TTL (raids expiran, Pokemon desaparecen)
+2. Confirmar precio de suscripcion
+3. Cloud Function con endpoint publico que reciba POST de PoGoMapper
+4. La CF valida payload y escribe en Firestore coleccion `raids` / `hundos`
+5. App React usa `onSnapshot` para tiempo real
+6. Mostrar con TTL (raids expiran, Pokemon desaparecen)
 
-**Payload esperado de PoGoMapper (formato webhook estandar):**
+**Payload webhook:**
 ```json
 {
-  "type": "pokemon" | "raid",
+  "type": "pokemon",
   "message": {
     "latitude": 0.0,
     "longitude": 0.0,
@@ -73,53 +95,37 @@ PoGoMapper escaner --> POST webhook a tu Cloud Function --> Firestore --> app Re
 
 ---
 
-## Fase 3 -- Golbat: escaner propio (cobertura donde nadie mas llega)
+## Fase 3 -- Golbat: escaner propio
 
-**Cuando activar esta fase:** cuando PoGoMapper no tenga cobertura en una zona prioritaria y haya presupuesto para hardware + VPS.
+**Cuando activar:** cuando PoGoMapper no tenga cobertura en zona prioritaria y haya presupuesto.
 
-**Stack requerido:**
+**Stack:**
 ```
-Dispositivos Android (3-5 minimo) con Pokemon GO
-        |
-   Dragonite (github.com/UnownHash/Dragonite) -- controlador de dispositivos
-        |
-   Golbat (github.com/UnownHash/Golbat) -- procesador de datos crudos
-        |
-   PostgreSQL -- base de datos local en el VPS
-        |
-   API REST de Golbat --> tu app React
+Android (3-5 dispositivos) --> Dragonite (controlador) --> Golbat (procesador)
+  --> PostgreSQL --> API REST --> app React
 ```
 
-**API REST de Golbat (endpoints utiles):**
-- `GET /api/pokemon?lat=&lon=&distance=` -- Pokemon activos en radio
-- `GET /api/raids?lat=&lon=&distance=` -- Raids activas
-- `GET /api/gyms?lat=&lon=&distance=` -- Gimnasios con estado
-- Webhooks salientes configurables a tu Cloud Function (mismo formato que PoGoMapper)
+**API REST de Golbat:**
+- `GET /api/pokemon?lat=&lon=&distance=`
+- `GET /api/raids?lat=&lon=&distance=`
+- `GET /api/gyms?lat=&lon=&distance=`
 
-**Costos estimados (MXN):**
+**Costos (MXN):**
 | Item | Costo | Frecuencia |
 |------|-------|------------|
-| VPS 4GB RAM (Hetzner, DigitalOcean) | $300-500 | Mensual |
-| Dispositivos Android viejos (3-5 unidades) | $1,500-3,000 | Una vez |
-| Cuentas Pokemon GO de sacrificio | $0 (pero riesgo de ban constante) | Recurrente |
-
-**Riesgo principal:** Niantic detecta escaners y banea cuentas. Las comunidades que lo mantienen bien tienen rotacion constante de cuentas y dispositivos. No es un sistema de "instalar y olvidar".
-
-**Configuracion minima para empezar:**
-1. Rentar VPS con Ubuntu 22.04, 4GB RAM, 40GB disco
-2. Instalar PostgreSQL + Golbat siguiendo `github.com/UnownHash/Golbat/wiki`
-3. Instalar Dragonite para controlar los dispositivos Android
-4. Configurar webhook saliente de Golbat hacia tu Cloud Function de Firebase
-5. La app React consume los mismos listeners de Firestore -- sin cambios en frontend
+| VPS 4GB RAM | $300-500 | Mensual |
+| Dispositivos Android (3-5) | $1,500-3,000 | Una vez |
+| Cuentas PGO de sacrificio | $0 + riesgo de ban | Recurrente |
 
 ---
 
-## Orden de implementacion recomendado
+## Estado y siguientes pasos
 
-| Fase | Esfuerzo | Costo | Cobertura |
-|------|----------|-------|-----------|
-| 1 -- Pokeparadas/Gimnasios (nileplumb dump) | 1-2 dias | Gratis | Mundial |
-| 2 -- Raids/100IV (PoGoMapper webhook) | 2-3 dias | Suscripcion mensual | Europa/USA/etc |
-| 3 -- Golbat escaner propio | 1 semana+ | $300-500/mes + hardware | Donde tu decidas |
+| Fase | Estado | Siguiente accion |
+|------|--------|-----------------|
+| 1A -- Pokestops/Gyms CDMX | COMPLETADA | Componente Leaflet con query Firestore |
+| 1A -- Otras ciudades | PENDIENTE | Correr runbook por cada ciudad |
+| 2 -- Raids/100IV | PENDIENTE | Evaluar cobertura PoGoMapper |
+| 3 -- Golbat | PENDIENTE | Solo si hay presupuesto y zona sin cobertura |
 
-**Empezar por Fase 1** -- es el unico que da valor inmediato sin costo ni dependencia de terceros.
+**Prioridad inmediata:** implementar el componente React/Leaflet que muestra los markers desde Firestore.
